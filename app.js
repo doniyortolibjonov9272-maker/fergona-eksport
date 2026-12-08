@@ -15,8 +15,8 @@ let map;
 let routeLayers;
 if (window.L) {
   map = L.map("map", {scrollWheelZoom: false});
-  L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 19
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
   }).addTo(map);
   L.marker(report.origin, {
     icon: L.divIcon({className: "origin-pin", html: "F", iconSize: [32, 32]}),
