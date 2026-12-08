@@ -77,45 +77,17 @@ try {
 } catch {
   // The date input also works when browser storage is unavailable.
 }
-const uzbekMonths = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
-function shortReportDate(value) {
-  if (locale === "uz") return `${value.getUTCDate()} ${uzbekMonths[value.getUTCMonth()]} ${value.getUTCFullYear()}`;
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
-  }).format(value);
-}
-function priceStatus(status) {
-  if (status === "Taxminiy smeta") return delayText("estimatePrice");
-  if (status === "Tashuvchi taklifi") return delayText("carrierPrice");
-  return status;
-}
-function arrivalWindow(days) {
-  if (!dispatchDate.value) return delayText("empty");
-  const formatter = new Intl.DateTimeFormat(locale === "uz" ? "uz-UZ" : locale, {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
-  });
-  const start = new Date(dispatchDate.value + "T00:00:00Z");
-  const arrivals = days.map(offset => new Date(start.getTime() + offset * 86400000));
-  const [first, last] = arrivals;
-  if (first.getTime() === last.getTime()) return shortReportDate(first);
-  if (locale !== "uz") return formatter.formatRange(first, last);
-  if (first.getUTCMonth() === last.getUTCMonth() && first.getUTCFullYear() === last.getUTCFullYear()) {
-    return `${first.getUTCDate()}–${shortReportDate(last)}`;
-  }
-  return `${shortReportDate(first)} – ${shortReportDate(last)}`;
-}
 function delayFor(route) {
   const [regular, winter, reasons, source] = delayScenarios[route.city];
   const month = Number(dispatchDate.value.slice(5, 7));
   const allowance = month >= 11 || (month >= 1 && month <= 3) ? winter : regular;
-  return {planned: arrivalWindow(route.days), delayed: arrivalWindow(route.days.map((value, index) => value + allowance[index])),
-    allowance: daysLabel(allowance), reason: reasons[["uz", "en", "ko"].indexOf(locale)], source};
+  return {allowance: daysLabel(allowance), reason: reasons[["uz", "en", "ko"].indexOf(locale)], source};
 }
 function renderDelayCard(route) {
   if (mode !== "road") return;
   const delay = delayFor(route);
   byId("delay-details").innerHTML = `<strong>${place(route.city)}</strong><p>${delay.reason}</p>
-    <p class="note">${delayText("baseline")} · ${delay.planned}<br>${delayText("window")} · ${delay.delayed}</p>
+    <p class="note">+${delay.allowance} · ${delayText("buffer")}</p>
     <a href="${delay.source}" target="_blank" rel="noopener">${delayText("source")}</a>`;
 }
 
@@ -207,22 +179,11 @@ function render({ fit = true } = {}) {
     }
     for (const text of [facts.distance, facts.duration, facts.price]) row.insertCell().textContent = text;
     if (mode === "road") {
-      const delay = delayFor(route);
       const cell = row.insertCell();
       cell.className = "delay-date";
-      cell.textContent = delay.delayed;
-      if (dispatchDate.value) {
-        const extra = document.createElement("small");
-        extra.textContent = `+${delay.allowance} · ${delayText("buffer")}`;
-        cell.append(extra);
-      }
-    }
-    const statusCell = row.insertCell();
-    statusCell.textContent = mode === "road" ? priceStatus(route.status) : facts.status;
-    if (mode === "road") {
-      const updated = document.createElement("small");
-      updated.textContent = shortReportDate(new Date(route.updated + "T00:00:00Z"));
-      statusCell.append(updated);
+      cell.textContent = `+${delayFor(route).allowance} · ${delayText("buffer")}`;
+    } else {
+      row.insertCell().textContent = facts.status;
     }
     if (map) {
       const color = route.country.color;
@@ -292,7 +253,8 @@ function applyDelayCopy() {
   byId("customs-layout").classList.toggle("with-delays", road);
   byId("dispatch-label").textContent = delayText("dispatch");
   byId("delay-column").textContent = delayText("column");
-  byId("status-column").textContent = delayText(road ? "priceStatus" : "dataStatus");
+  byId("status-column").hidden = road;
+  byId("status-column").textContent = delayText("dataStatus");
   byId("delay-method").textContent = delayText("method");
   byId("delay-title").textContent = delayText("title");
   byId("delay-common").textContent = delayText("common");
