@@ -77,6 +77,18 @@ try {
 } catch {
   // The date input also works when browser storage is unavailable.
 }
+const uzbekMonths = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+function shortReportDate(value) {
+  if (locale === "uz") return `${value.getUTCDate()} ${uzbekMonths[value.getUTCMonth()]} ${value.getUTCFullYear()}`;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+  }).format(value);
+}
+function priceStatus(status) {
+  if (status === "Taxminiy smeta") return delayText("estimatePrice");
+  if (status === "Tashuvchi taklifi") return delayText("carrierPrice");
+  return status;
+}
 function arrivalWindow(days) {
   if (!dispatchDate.value) return delayText("empty");
   const formatter = new Intl.DateTimeFormat(locale === "uz" ? "uz-UZ" : locale, {
@@ -84,8 +96,13 @@ function arrivalWindow(days) {
   });
   const start = new Date(dispatchDate.value + "T00:00:00Z");
   const arrivals = days.map(offset => new Date(start.getTime() + offset * 86400000));
-  if (arrivals[0].getTime() === arrivals[1].getTime()) return formatter.format(arrivals[0]);
-  return formatter.formatRange(arrivals[0], arrivals[1]);
+  const [first, last] = arrivals;
+  if (first.getTime() === last.getTime()) return shortReportDate(first);
+  if (locale !== "uz") return formatter.formatRange(first, last);
+  if (first.getUTCMonth() === last.getUTCMonth() && first.getUTCFullYear() === last.getUTCFullYear()) {
+    return `${first.getUTCDate()}–${shortReportDate(last)}`;
+  }
+  return `${shortReportDate(first)} – ${shortReportDate(last)}`;
 }
 function delayFor(route) {
   const [regular, winter, reasons, source] = delayScenarios[route.city];
@@ -196,11 +213,17 @@ function render({ fit = true } = {}) {
       cell.textContent = delay.delayed;
       if (dispatchDate.value) {
         const extra = document.createElement("small");
-        extra.textContent = `${delayText("buffer")} · +${delay.allowance}`;
+        extra.textContent = `+${delay.allowance} · ${delayText("buffer")}`;
         cell.append(extra);
       }
     }
-    row.insertCell().textContent = facts.status;
+    const statusCell = row.insertCell();
+    statusCell.textContent = mode === "road" ? priceStatus(route.status) : facts.status;
+    if (mode === "road") {
+      const updated = document.createElement("small");
+      updated.textContent = shortReportDate(new Date(route.updated + "T00:00:00Z"));
+      statusCell.append(updated);
+    }
     if (map) {
       const color = route.country.color;
       if (facts.path) {
@@ -269,6 +292,7 @@ function applyDelayCopy() {
   byId("customs-layout").classList.toggle("with-delays", road);
   byId("dispatch-label").textContent = delayText("dispatch");
   byId("delay-column").textContent = delayText("column");
+  byId("status-column").textContent = delayText(road ? "priceStatus" : "dataStatus");
   byId("delay-method").textContent = delayText("method");
   byId("delay-title").textContent = delayText("title");
   byId("delay-common").textContent = delayText("common");

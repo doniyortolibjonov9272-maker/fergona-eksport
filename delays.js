@@ -132,42 +132,53 @@ const delayScenarios = {
 const delayLabels = {
   "uz": {
     "dispatch": "Jo‘natish sanasi",
-    "column": "Kechikish sanasi",
-    "window": "Kechikish bo‘lsa yetib kelish",
-    "buffer": "Qo‘shimcha zaxira",
+    "column": "Kechiksa, yetib kelish",
+    "window": "Kechiksa, yetib kelish",
+    "buffer": "Qo‘shimcha kutish",
     "title": "Kechikish sabablari",
     "source": "Sabab manbasi",
     "cta": "Jadvaldan shaharni tanlang.",
     "baseline": "Rejadagi yetib kelish",
     "empty": "Sanani kiriting",
-    "method": "Kechikish sanasi — qo‘shimcha kutish bo‘lsa yetib kelish oralig‘i. Hisob: jo‘natish sanasi + reja muddati + zaxira. Zaxira navbat prognozi emas. Noyabr–mart uchun qishki ssenariy qo‘llanadi.",
-    "common": "Chegara navbati, hujjatdagi tafovut va qo‘shimcha bojxona tekshiruvi har qanday mavsumda muddatni uzaytirishi mumkin."
+    "method": "Jo‘natish sanasiga yo‘l muddati va qo‘shimcha kutish kunlari qo‘shildi. Kutish kunlari rejalashtirish uchun taxmin. Noyabr–martda qishki hisob qo‘llanadi.",
+    "common": "Chegara navbati, hujjatdagi tafovut va qo‘shimcha bojxona tekshiruvi har qanday mavsumda muddatni uzaytirishi mumkin.",
+    "priceStatus": "Narx holati",
+    "dataStatus": "Ma’lumot holati",
+    "estimatePrice": "Taxminiy narx",
+    "carrierPrice": "Tashuvchi taklifi"
   },
   "en": {
     "dispatch": "Dispatch date",
-    "column": "Arrival with delay",
+    "column": "Arrival if delayed",
     "window": "Arrival if delayed",
-    "buffer": "Extra allowance",
+    "buffer": "Extra days",
     "title": "Causes of delay",
     "source": "Risk source",
     "cta": "Select a city in the table.",
     "baseline": "Planned arrival",
     "empty": "Enter a date",
-    "method": "Arrival with delay is a planning window: dispatch date + planned transit + extra allowance. It is not a queue forecast. The winter scenario applies from November through March.",
-    "common": "Border queues, document discrepancies and customs inspections can add time in any season."
+    "method": "The arrival window includes planned transit and estimated extra days. The winter scenario applies from November through March.",
+    "common": "Border queues, document discrepancies and customs inspections can add time in any season.",
+    "priceStatus": "Price status",
+    "dataStatus": "Data status",
+    "estimatePrice": "Estimated price",
+    "carrierPrice": "Carrier quote"
   },
   "ko": {
     "dispatch": "출발일",
-    "column": "지연 시 도착일",
-    "window": "지연 발생 시 도착 예정",
-    "buffer": "추가 여유 기간",
+    "column": "지연 시 도착 예정",
+    "window": "지연 시 도착 예정",
+    "buffer": "추가 소요일",
     "title": "지연 원인",
     "source": "위험 요인 출처",
     "cta": "표에서 도시를 선택하세요.",
     "baseline": "계획 도착일",
     "empty": "날짜를 입력하세요",
-    "method": "지연 시 도착일은 출발일 + 계획 운송 기간 + 추가 여유 기간으로 산정합니다. 국경 대기 예측값이 아닙니다. 11월부터 3월까지는 겨울 시나리오를 적용합니다.",
-    "common": "국경 대기, 서류 불일치 및 추가 통관 검사는 계절에 관계없이 운송을 지연시킬 수 있습니다."
+    "method": "도착 예정일에는 계획 운송 기간과 예상 추가 소요일을 반영합니다. 11월부터 3월까지는 겨울 시나리오를 적용합니다.",
+    "common": "국경 대기, 서류 불일치 및 추가 통관 검사는 계절에 관계없이 운송을 지연시킬 수 있습니다.",
+    "priceStatus": "운임 상태",
+    "dataStatus": "자료 상태",
+    "estimatePrice": "예상 운임",
+    "carrierPrice": "운송사 견적"
   }
 };
-
