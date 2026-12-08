@@ -17,3 +17,4 @@
   .active-route{animation:route-highlight .65s ease-out}
   @keyframes route-highlight{from{stroke-dashoffset:22;stroke-opacity:.55}to{stroke-dashoffset:0;stroke-opacity:1}}
 }
+@media(max-width:570px){.top{justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:10px}.top nav{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}.top select{max-width:42vw}}
