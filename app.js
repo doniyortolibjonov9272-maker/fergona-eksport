@@ -24,6 +24,7 @@ const daysLabel = (days) => range(days) + (locale === "ko" ? "" : " ") + t("days
 let map;
 let routeLayers;
 let originMarker;
+let routeLabel;
 if (window.L) {
   map = L.map("map", {scrollWheelZoom: false});
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -48,10 +49,27 @@ function selectRoute(route) {
     <div><dt>${t("price")}</dt><dd>${range(route.price)} USD</dd></div><div><dt>${t("standardVat")}</dt><dd>${vat(route.country.vat)}</dd></div></dl>
     <p class="note">${statusLabel(route.status)} · ${date(route.updated)}</p><div class="detail-links"><a href="${directions}" target="_blank" rel="noopener">${t("openRoad")}</a><a href="${route.source}" target="_blank" rel="noopener">${t("source")}</a></div>`;
   if (map) {
+    routeLabel?.remove();
     routeLayers.eachLayer(layer => {
-      if (layer.route && layer instanceof L.Polyline && !(layer instanceof L.CircleMarker)) {
-        layer.setStyle({weight: layer.route === route ? 4 : 2, opacity: layer.route === route ? 1 : 0.55});
-      }
+      if (!layer.route) return;
+      const active = layer.route === route;
+      layer.setStyle({weight: active ? 4 : 2, opacity: active ? 1 : 0.55});
+      layer.getElement()?.classList.toggle("active-route", active);
+      if (!active) return;
+
+      layer.bringToFront();
+      const label = document.createElement("div");
+      const city = document.createElement("strong");
+      city.textContent = place(route.city);
+      const estimate = document.createElement("span");
+      estimate.textContent = `~${range(route.km)} km · ${daysLabel(route.days)}`;
+      label.append(city, estimate);
+      routeLabel = L.tooltip({
+        permanent: true,
+        direction: "top",
+        offset: [0, -8],
+        className: "route-map-label"
+      }).setLatLng(layer.getCenter()).setContent(label).addTo(map);
     });
   }
 }
