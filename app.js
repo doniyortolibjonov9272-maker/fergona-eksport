@@ -118,7 +118,9 @@ function applyLanguage(fit = false) {
 
   if (originMarker) {
     originMarker.setTooltipContent(t("origin"));
-    originMarker.getElement().title = t("origin");
+    originMarker.options.title = t("origin");
+    const markerIcon = originMarker.getElement();
+    if (markerIcon) markerIcon.title = t("origin");
   } else {
     byId("map").textContent = t("mapError");
   }
