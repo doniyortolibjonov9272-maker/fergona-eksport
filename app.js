@@ -69,6 +69,39 @@ function factsFor(route) {
     description: row[["uz","en","ko"].indexOf(locale)], sources};
 }
 
+const dispatchDate = byId("dispatch-date");
+const delayText = (key) => delayLabels[locale][key];
+try {
+  const stored = localStorage.getItem("export-report-dispatch-date");
+  if (stored && /^\d{4}-\d{2}-\d{2}$/.test(stored)) dispatchDate.value = stored;
+} catch {
+  // The date input also works when browser storage is unavailable.
+}
+function arrivalWindow(days) {
+  if (!dispatchDate.value) return delayText("empty");
+  const formatter = new Intl.DateTimeFormat(locale === "uz" ? "uz-UZ" : locale, {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+  });
+  const start = new Date(dispatchDate.value + "T00:00:00Z");
+  const arrivals = days.map(offset => new Date(start.getTime() + offset * 86400000));
+  if (arrivals[0].getTime() === arrivals[1].getTime()) return formatter.format(arrivals[0]);
+  return formatter.formatRange(arrivals[0], arrivals[1]);
+}
+function delayFor(route) {
+  const [regular, winter, reasons, source] = delayScenarios[route.city];
+  const month = Number(dispatchDate.value.slice(5, 7));
+  const allowance = month >= 11 || (month >= 1 && month <= 3) ? winter : regular;
+  return {planned: arrivalWindow(route.days), delayed: arrivalWindow(route.days.map((value, index) => value + allowance[index])),
+    allowance: daysLabel(allowance), reason: reasons[["uz", "en", "ko"].indexOf(locale)], source};
+}
+function renderDelayCard(route) {
+  if (mode !== "road") return;
+  const delay = delayFor(route);
+  byId("delay-details").innerHTML = `<strong>${place(route.city)}</strong><p>${delay.reason}</p>
+    <p class="note">${delayText("baseline")} · ${delay.planned}<br>${delayText("window")} · ${delay.delayed}</p>
+    <a href="${delay.source}" target="_blank" rel="noopener">${delayText("source")}</a>`;
+}
+
 let map;
 let routeLayers;
 let originMarker;
@@ -87,6 +120,7 @@ if (window.L) {
 let selected;
 function selectRoute(route) {
   selected = route;
+  renderDelayCard(route);
   for (const button of byId("rows").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.city === route.city));
   }
@@ -154,10 +188,19 @@ function render({ fit = true } = {}) {
       via.textContent = facts.description;
       location.append(via);
     }
-    const values = [facts.distance, facts.duration, facts.price, facts.status];
-    for (const text of values) {
-      row.insertCell().textContent = text;
+    for (const text of [facts.distance, facts.duration, facts.price]) row.insertCell().textContent = text;
+    if (mode === "road") {
+      const delay = delayFor(route);
+      const cell = row.insertCell();
+      cell.className = "delay-date";
+      cell.textContent = delay.delayed;
+      if (dispatchDate.value) {
+        const extra = document.createElement("small");
+        extra.textContent = `${delayText("buffer")} · +${delay.allowance}`;
+        cell.append(extra);
+      }
     }
+    row.insertCell().textContent = facts.status;
     if (map) {
       const color = route.country.color;
       if (facts.path) {
@@ -220,7 +263,28 @@ function applyLanguage(fit = false) {
   render({ fit });
 }
 
+function applyDelayCopy() {
+  const road = mode === "road";
+  for (const id of ["delay-controls", "delay-column", "delay-method", "delay-card"]) byId(id).hidden = !road;
+  byId("customs-layout").classList.toggle("with-delays", road);
+  byId("dispatch-label").textContent = delayText("dispatch");
+  byId("delay-column").textContent = delayText("column");
+  byId("delay-method").textContent = delayText("method");
+  byId("delay-title").textContent = delayText("title");
+  byId("delay-common").textContent = delayText("common");
+}
+
+dispatchDate.addEventListener("change", () => {
+  try {
+    localStorage.setItem("export-report-dispatch-date", dispatchDate.value);
+  } catch {
+    // Recalculate the dates even if browser storage is unavailable.
+  }
+  render({ fit: false });
+});
+
 function applyTransportCopy() {
+  applyDelayCopy();
   const labels = transportCopy[locale];
   const copy = modeCopy();
   transport.replaceChildren(...["road", "rail", "air"].map(value => new Option(labels[value].name, value)));
