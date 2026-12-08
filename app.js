@@ -27,6 +27,48 @@ const modeCopy = () => transportCopy[locale][mode];
 const pending = () => transportCopy[locale].pending;
 const daysLabel = (days) => range(days) + (locale === "ko" ? "" : " ") + t("days");
 
+const cargo = (key) => cargoLabels[locale][key];
+const tas = [41.258, 69.281];
+const feg = [40.359, 71.745];
+const airports = {OSS:[40.609,72.793], BSZ:[43.061,74.478], ALA:[43.352,77.040], NQZ:[51.022,71.467],
+  LBD:[40.215,69.694], DYU:[38.543,68.825], VKO:[55.591,37.261], KZN:[55.606,49.278]};
+function factsFor(route) {
+  const point = route.coordinates;
+  if (mode === "road") return {
+    distance: `~${range(route.km)} km`, duration: daysLabel(route.days), price: `${range(route.price)} USD`,
+    status: `${statusLabel(route.status)} · ${date(route.updated)}`, path: [report.origin, point], sources: [[t("source"), route.source]]
+  };
+  if (mode === "air") {
+    const [airport, km, minutes, rate, via] = cargoResearch.air[route.city];
+    if (!km) return {point: airports[airport], distance: "—", duration: "—", price: "—", status: cargo(6), description: `LBD · ${cargo(6)}`,
+      sources: [[cargo(2), "https://toureast.uz/en/blog/flights-to-uzbekistan-from-cis-and-caucasus"]]};
+    const legs = via ? ["FEG-TAS", `TAS-${airport}`] : [`FEG-${airport}`];
+    const sources = legs.map(leg => [leg, `https://www.flightsfrom.com/${leg}`]);
+    if (airport === "OSS") sources.push(["Centrum Air", "https://centrum-air.com/ru/news/centrum-air-zapuskaet-reysy-tashkent-osh"]);
+    if (rate) sources.push([cargo(3), via
+      ? "https://corp.uzairways.com/sites/default/files/2023-10/Eng_obichniy.pdf#page=1"
+      : "https://corp.uzairways.com/sites/default/files/2022-10/Тарифы%20для%20сайта_из%20периферийных_Рус_22%20(3).pdf#page=1"]);
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    const duration = `${hours} ${cargo(7)}${remainder ? ` ${remainder} ${cargo(8)}` : ""}`;
+    return {distance: `~${range([km])} km`, duration,
+      price: rate ? `€${new Intl.NumberFormat(locale, {minimumFractionDigits: 2}).format(rate)}/kg · ${via ? "TAS" : "FEG"}` : "—",
+      status: rate ? `${cargo(2)} · ${cargo(3)}` : cargo(2),
+      description: `${cargo(via ? 9 : 10)} · ${via ? "FEG → TAS" : "FEG"} → ${airport}`,
+      point: airports[airport], path: via ? [feg, tas, airports[airport]] : [feg, airports[airport]], sources};
+  }
+  const row = cargoResearch.rail[route.city];
+  const [, , , source, days, rate, marketSource] = row;
+  const example = route.city === "Almati";
+  const label = days ? `${cargo(4)} · ${cargo(example ? 11 : 12)}` : cargo(6);
+  const amount = rate ? `USD ${range([rate])}` : "";
+  const price = rate ? `${locale === "en" ? `from ${amount}` : `${amount}${cargo(15)}`} / ${cargo(example ? 13 : 14)}` : "—";
+  const sources = [[cargo(5), source]];
+  if (marketSource) sources.push([cargo(4), marketSource]);
+  return {distance: "—", duration: days ? daysLabel(days) : "—", price, status: label,
+    description: row[["uz","en","ko"].indexOf(locale)], sources};
+}
+
 let map;
 let routeLayers;
 let originMarker;
@@ -48,24 +90,25 @@ function selectRoute(route) {
   for (const button of byId("rows").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.city === route.city));
   }
-  const isRoad = mode === "road";
-  const distances = isRoad ? `~${range(route.km)} km` : "—";
-  const duration = isRoad ? daysLabel(route.days) : "—";
-  const price = isRoad ? `${range(route.price)} USD` : "—";
-  const status = isRoad ? `${statusLabel(route.status)} · ${date(route.updated)}` : pending();
+  const facts = factsFor(route);
+  const travelLabel = mode === "air" ? cargo(0) : t("delivery");
+  const priceLabel = mode === "air" ? cargo(1) : modeCopy().price;
   const directions = "https://www.google.com/maps/dir/?api=1&origin=" +
     report.origin.join(",") + "&destination=" + route.coordinates.join(",") + "&travelmode=driving";
-  byId("detail").innerHTML = `<p class="eyebrow">${t("from")}</p><h3>${place(route.city)}</h3><p>${place(route.code, route.country.name)}</p>
-    <dl><div><dt>${modeCopy().distance}</dt><dd>${distances}</dd></div><div><dt>${t("delivery")}</dt><dd>${duration}</dd></div>
-    <div><dt>${modeCopy().price}</dt><dd>${price}</dd></div><div><dt>${t("standardVat")}</dt><dd>${vat(route.country.vat)}</dd></div></dl>
-    <p class="note">${status}</p>${isRoad ? `<div class="detail-links"><a href="${directions}" target="_blank" rel="noopener">${t("openRoad")}</a><a href="${route.source}" target="_blank" rel="noopener">${t("source")}</a></div>` : ""}`;
+  const sources = mode === "road" ? [[t("openRoad"), directions], ...facts.sources] : facts.sources;
+  const links = sources.map(([label, href]) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`).join("");
+  byId("detail").innerHTML = `<p class="eyebrow">${modeCopy().name}</p><h3>${place(route.city)}</h3><p>${place(route.code, route.country.name)}</p>
+    ${facts.description ? `<p class="note">${facts.description}</p>` : ""}
+    <dl><div><dt>${modeCopy().distance}</dt><dd>${facts.distance}</dd></div><div><dt>${travelLabel}</dt><dd>${facts.duration}</dd></div>
+    <div><dt>${priceLabel}</dt><dd>${facts.price}</dd></div><div><dt>${t("standardVat")}</dt><dd>${vat(route.country.vat)}</dd></div></dl>
+    <p class="note">${facts.status}</p><div class="detail-links">${links}</div>`;
   if (map) {
     routeLabel?.remove();
     routeLayers.eachLayer(layer => {
       if (!layer.route) return;
       const active = layer.route === route;
       layer.setStyle({weight: active ? 4 : 2, opacity: active ? 1 : 0.55});
-      if (isRoad) layer.getElement()?.classList.toggle("active-route", active);
+      if (facts.path) layer.getElement()?.classList.toggle("active-route", active);
       if (!active) return;
 
       layer.bringToFront();
@@ -73,21 +116,27 @@ function selectRoute(route) {
       const city = document.createElement("strong");
       city.textContent = place(route.city);
       const estimate = document.createElement("span");
-      estimate.textContent = isRoad ? `~${range(route.km)} km · ${daysLabel(route.days)}` : pending();
+      estimate.textContent = facts.path ? `${facts.distance} · ${facts.duration}` : facts.status;
       label.append(city, estimate);
       routeLabel = L.tooltip({
         permanent: true,
         direction: "top",
         offset: [0, -8],
         className: "route-map-label"
-      }).setLatLng(isRoad ? layer.getCenter() : route.coordinates).setContent(label).addTo(map);
+      }).setLatLng(facts.path ? layer.getCenter() : facts.point ?? route.coordinates).setContent(label).addTo(map);
     });
   }
 }
 function render({ fit = true } = {}) {
   const visible = routes.filter(route => !filter.value || route.code === filter.value);
   byId("rows").innerHTML = "";
-  if (map) routeLayers.clearLayers();
+  if (map) {
+    routeLayers.clearLayers();
+    originMarker.setLatLng(mode === "air" ? feg : mode === "rail" ? [40.454, 71.721] : report.origin);
+    if (mode === "air" && visible.some(route => cargoResearch.air[route.city][4])) {
+      L.circleMarker(tas, {radius: 5, color: "#173d3a", fillOpacity: 1}).bindTooltip("TAS").addTo(routeLayers);
+    }
+  }
   for (const route of visible) {
     const row = byId("rows").insertRow();
     const button = document.createElement("button");
@@ -99,25 +148,32 @@ function render({ fit = true } = {}) {
     const country = document.createElement("small");
     country.textContent = place(route.code, route.country.name);
     location.append(button, country);
-    const values = mode === "road"
-      ? [`~${range(route.km)} km`, daysLabel(route.days), `${range(route.price)} USD`, `${statusLabel(route.status)} · ${date(route.updated)}`]
-      : ["—", "—", "—", pending()];
+    const facts = factsFor(route);
+    if (facts.description) {
+      const via = document.createElement("small");
+      via.textContent = facts.description;
+      location.append(via);
+    }
+    const values = [facts.distance, facts.duration, facts.price, facts.status];
     for (const text of values) {
       row.insertCell().textContent = text;
     }
     if (map) {
       const color = route.country.color;
-      if (mode === "road") {
-        const line = L.polyline([report.origin, route.coordinates], {color, dashArray: "6 7"}).addTo(routeLayers);
+      if (facts.path) {
+        const line = L.polyline(facts.path, {color, dashArray: "6 7"}).addTo(routeLayers);
         line.route = route;
         line.on("click", () => selectRoute(route));
       }
-      const marker = L.circleMarker(route.coordinates, {radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1})
+      const marker = L.circleMarker(facts.point ?? route.coordinates, {radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1})
         .addTo(routeLayers).bindTooltip(place(route.city)).on("click", () => selectRoute(route));
-      if (mode !== "road") marker.route = route;
+      if (!facts.path) marker.route = route;
     }
   }
-  if (map && fit) map.fitBounds([report.origin, ...visible.map(route => route.coordinates)], {padding: [35, 35], maxZoom: 8});
+  if (map && fit) map.fitBounds([report.origin, ...visible.flatMap(route => {
+    const facts = factsFor(route);
+    return facts.path ?? [facts.point ?? route.coordinates];
+  })], {padding: [35, 35], maxZoom: 8});
   selectRoute(visible.includes(selected) ? selected : visible[0]);
 }
 filter.addEventListener("change", () => render());
@@ -144,7 +200,7 @@ function applyLanguage(fit = false) {
   }
   filter.value = countryFilter;
 
-  const updated = mode === "road" ? date(routes.map(route => route.updated).sort().at(-1)) : transportCopy[locale].none;
+  const updated = mode === "road" ? date(routes.map(route => route.updated).sort().at(-1)) : date("2026-12-08");
   byId("stats").innerHTML = `
     <div><strong>${routes.length}</strong><span>${t("routesCount")}</span></div>
     <div><strong>${Object.keys(report.countries).length}</strong><span>${t("countriesCount")}</span></div>
@@ -153,10 +209,11 @@ function applyLanguage(fit = false) {
     `<div class="tax"><a href="${country.source}">${place(code, country.name)}</a><strong>${vat(country.vat)}</strong></div>`).join("");
 
   if (originMarker) {
-    originMarker.setTooltipContent(t("origin"));
-    originMarker.options.title = t("origin");
+    const departure = mode === "rail" ? cargo(16) : mode === "air" ? `${t("origin")} (FEG)` : t("origin");
+    originMarker.setTooltipContent(departure);
+    originMarker.options.title = departure;
     const markerIcon = originMarker.getElement();
-    if (markerIcon) markerIcon.title = t("origin");
+    if (markerIcon) markerIcon.title = departure;
   } else {
     byId("map").textContent = t("mapError");
   }
@@ -173,6 +230,12 @@ function applyTransportCopy() {
     const property = {category: "name", documents: "document"}[key] ?? key;
     byId(`transport-${key}`).textContent = copy[property] ?? "";
   }
+  byId("transport-delivery").textContent = mode === "air" ? cargo(0) : t("delivery");
+  if (mode === "air") byId("transport-price").textContent = cargo(1);
+  const contacts = byId("cargo-contact");
+  contacts.hidden = mode === "road";
+  if (mode === "air") contacts.innerHTML = `<a href="https://corp.uzairways.com/en/cargo-sales-agents-contacts-republic-uzbekistan">${cargo(17)} · +998 90 272 26 51</a>`;
+  if (mode === "rail") contacts.innerHTML = `<a href="https://mintrans.uz/assets/docs/TLMreyestriru.pdf#page=3">${cargo(16)}</a> · <a href="https://gov.uz/ru/miit/pages/transport">${cargo(18)} · +998 78 148 37 78</a>`;
   byId("road-note").hidden = mode !== "road";
   byId("road-skd").hidden = mode !== "road";
   byId("transport-note").hidden = mode === "road";
